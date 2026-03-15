@@ -1,10 +1,17 @@
 # Development Guide
 
-This page covers running Pi Brain locally, the project structure, and how the frontend and backend fit together.
+This page covers running Pi Brain locally for development, the project structure, and how the pieces fit together.
 
 ---
 
-## Running in Dev Mode
+## Running Locally
+
+### Requirements
+- Python 3.9+
+- Node.js 18+ (for frontend development)
+- Git
+
+### Start both servers
 
 ```bash
 git clone https://github.com/Gouds/pi_brain.git
@@ -12,37 +19,25 @@ cd pi_brain
 bash start_dev.sh
 ```
 
-`start_dev.sh` will:
-1. Create a Python virtual environment (`venv/`) if one doesn't exist
-2. Install Python dependencies from `requirements.txt`
-3. Install npm packages if `node_modules/` is missing
-4. Start the FastAPI backend on port **8000** with `--reload` (auto-restarts on file changes)
-5. Start the Vite dev server on port **5173** with hot module replacement
+This starts:
+- **FastAPI backend** on `http://localhost:8000` (with `--reload`)
+- **Vite dev server** on `http://localhost:8100`
 
-| Service | URL |
-|---|---|
-| Frontend | http://localhost:5173 |
-| Backend API | http://localhost:8000 |
-| Swagger UI | http://localhost:8000/docs |
-| ReDoc | http://localhost:8000/redoc |
+Hardware libraries (RPi.GPIO, Adafruit ServoKit) are automatically mocked when not on a Pi — see `mocks/`.
 
-Press **Ctrl+C** to stop both servers.
+### Manual startup
 
----
+```bash
+# Backend only
+python3 -m venv venv && source venv/bin/activate
+pip install -r requirements.txt
+uvicorn app:app --host 0.0.0.0 --port 8000 --reload
 
-## Hardware Mocks
-
-When running on a non-Pi machine, hardware libraries are automatically mocked:
-
-| Library | Mock behaviour |
-|---|---|
-| `RPi.GPIO` | All GPIO calls are no-ops, logged to console |
-| `pygame` | Audio play calls log `[MOCK AUDIO] would play: filename` |
-| Adafruit ServoKit | Servo moves are no-ops |
-
-The mocks live in `mocks/` and are imported automatically when the real libraries aren't available.
-
-**Audio in dev mode** — the frontend detects when the backend couldn't play audio (`played: false` in the response) and falls back to streaming the file via the browser's Audio API so you can hear sounds while developing.
+# Frontend only (separate terminal)
+cd frontend
+npm install
+npm run dev
+```
 
 ---
 
@@ -50,124 +45,194 @@ The mocks live in `mocks/` and are imported automatically when the real librarie
 
 ```
 pi_brain/
-├── app.py                      # All FastAPI routes
+├── app.py                      # Main FastAPI backend — all routes
+├── requirements.txt            # Python deps (dev + prod)
+├── requirements-pi.txt         # RPi hardware deps
 ├── start_dev.sh                # Dev startup script
-├── requirements.txt            # Python deps (dev)
-├── requirements-pi.txt         # Python deps (Pi hardware)
-├── configs/
-│   ├── servo_config.json       # Global servo & I²C bus config
-│   ├── pin_config.json         # GPIO pin definitions
-│   └── profiles.json           # Saved robot profiles
-├── profiles/                   # Per-robot runtime data
-│   └── {robot-id}/
-│       ├── audio/
-│       ├── scripts/
-│       ├── audio_tags.json
-│       ├── audio_categories.json
-│       ├── servo_config.json
-│       └── image.{ext}
+│
+├── controller/                 # Controller Pi service
+│   ├── controller.py           # Serial bridge + kiosk launcher
+│   ├── server.py               # Mini FastAPI (port 8001) for Arduino flash
+│   ├── start.sh                # Start both controller services
+│   └── requirements.txt        # Controller deps (fastapi, pyserial, requests)
+│
+├── frontend/
+│   ├── dist/                   # Pre-built output (committed — served by FastAPI)
+│   ├── index.html
+│   ├── vite.config.js
+│   ├── package.json
+│   └── src/
+│       ├── App.jsx             # Root component + routing
+│       ├── config.js           # Exports DEFAULT_API_URL from env
+│       ├── api/
+│       │   ├── client.js       # All fetch wrappers (~100 functions)
+│       │   └── profiles.js     # Profile CRUD API
+│       ├── components/
+│       │   ├── Header.jsx      # Top bar (menu, profile, volume, icons)
+│       │   ├── SideMenu.jsx    # Left/right sliding sidebars
+│       │   ├── BottomNav.jsx   # Touch layout bottom navigation
+│       │   ├── Footer.jsx
+│       │   └── VolumePopup.jsx
+│       ├── context/
+│       │   ├── ProfileContext.js   # Global profile state
+│       │   └── RecordingContext.jsx # Script recording state
+│       ├── hooks/
+│       │   └── useProfile.js       # Profile loading, CSS injection, persistence
+│       ├── pages/
+│       │   ├── Home.jsx
+│       │   ├── Dome.jsx
+│       │   ├── Body.jsx
+│       │   ├── Audio.jsx
+│       │   ├── AudioLibrary.jsx
+│       │   ├── Scripts.jsx
+│       │   ├── ScriptEditor.jsx
+│       │   ├── Simulation.jsx
+│       │   ├── Profiles.jsx
+│       │   ├── Settings.jsx
+│       │   ├── Debug.jsx
+│       │   ├── Shutdown.jsx
+│       │   └── admin/
+│       │       ├── Admin.jsx
+│       │       ├── EditServos.jsx
+│       │       ├── EditBuses.jsx
+│       │       ├── Connection.jsx
+│       │       ├── ControllerConfig.jsx
+│       │       └── ArduinoConfig.jsx
+│       ├── profiles/
+│       │   └── builtins.js         # 5 built-in profile definitions
+│       └── styles/
+│           └── style.css           # Global CSS + CSS custom property defaults
+│
 ├── plugins/
 │   ├── audio/audio_control.py
+│   ├── servo/servo_control.py
 │   ├── dome/dome_control.py
 │   ├── body/body_control.py
 │   └── script/script_control.py
-├── mocks/                      # Hardware stubs for dev
-└── frontend/
-    ├── src/
-    │   ├── App.jsx             # Routes
-    │   ├── api/
-    │   │   ├── client.js       # All fetch wrappers
-    │   │   └── profiles.js     # Profile CRUD helpers
-    │   ├── components/         # Header, SideMenu, Footer, etc.
-    │   ├── context/
-    │   │   └── ProfileContext.js
-    │   ├── hooks/
-    │   │   └── useProfile.js   # Active profile, CSS vars, API URL sync
-    │   ├── pages/
-    │   │   ├── Audio.jsx       # Play-only audio page
-    │   │   ├── AudioLibrary.jsx
-    │   │   ├── Profiles.jsx
-    │   │   ├── Settings.jsx
-    │   │   ├── Scripts.jsx
-    │   │   └── admin/
-    │   │       ├── Admin.jsx
-    │   │       ├── EditServos.jsx
-    │   │       └── EditBuses.jsx
-    │   └── profiles/
-    │       └── builtins.js     # Built-in colour themes (frontend-only)
-    └── dist/                   # Production build output
+│
+├── configs/
+│   ├── servo_config.json
+│   ├── profiles.json
+│   └── arduino_config.json
+│
+├── profiles/                       # Per-profile runtime data
+│   └── {profile_id}/
+│       ├── audio/
+│       ├── scripts/
+│       ├── servo_config.json
+│       ├── audio_tags.json
+│       ├── audio_categories.json
+│       └── image.jpg
+│
+├── arduino/
+│   ├── arduino.ino                 # Generated sketch (committed)
+│   └── arduino.ino.template        # Template with {{PLACEHOLDER}} values
+│
+└── mocks/
+    └── gpio.py                     # RPi.GPIO mock for dev
 ```
 
 ---
 
-## Backend — Key Concepts
+## Backend: app.py
 
-**Single file** — all API routes are in `app.py`. The file is long but logically sectioned with comments.
+FastAPI application on port 8000. Key areas:
 
-**Profile-scoped routes** — most data is scoped to a robot profile: `/profiles/{profile_id}/audio/...`, `/profiles/{profile_id}/scripts/...`, etc. This means each robot is fully independent.
+### Profile System
+- `GET/POST /profiles` — list/create user profiles
+- `GET/PUT/DELETE /profiles/{id}` — manage individual profiles
+- `PUT /profiles/{id}/activate` — notify backend of active profile (for joystick routing)
+- All profile data stored under `profiles/{id}/`
 
-**Config files** — global config lives in `configs/`. Per-robot config lives in `profiles/{id}/`. Both are plain JSON, human-readable and hand-editable.
+### Servo Control
+- Servos addressed by **name** (string), matched against the active profile's servo config
+- `i2c_servo_controls` dict maps bus name → ServoKit instance
+- `_move_with_speed()` async helper interpolates between angles
 
-**CORS** — fully open (`allow_origins=["*"]`) so the frontend on port 5173 can talk to the backend on port 8000 without a proxy.
+### Joystick Dispatch
+- `POST /joystick/{LX-LY-LT-RX-RY-RT-BTN-ESTOP}` — receives from controller.py
+- Loads joystick config for active profile
+- Dispatches each axis/button to its bound action
+- `GET /joystick/stream` — SSE stream for live monitoring and calibration wizard
+
+### Audio Tags & Categories
+- Tags stored in `profiles/{id}/audio_tags.json` — maps filename → category
+- Categories stored in `profiles/{id}/audio_categories.json`
+
+### Arduino Config
+- `GET/PUT /admin/arduino/config` — stored in `configs/arduino_config.json`
+- `GET /admin/arduino/flash` — SSE stream, but flash actually runs on Controller Pi
 
 ---
 
-## Frontend — Key Concepts
+## Frontend Architecture
 
-**HashRouter** — React Router uses hash-based URLs (`/#/audio`, `/#/settings`) so the built app can be served as static files without any server-side routing config.
+- **React 18** with **React Router v6** using `HashRouter`
+- **ProfileContext** provides active profile to all components
+- **RecordingContext** captures user interactions for script building
+- CSS custom properties injected by `useProfile.js` based on profile colours
+- Layout toggled via `data-layout` attribute on `body` and `.wrapper`
 
-**ProfileContext** — wraps the whole app. Provides `activeProfile`, `allProfiles`, `activateProfile()`, `wideMode`, etc. Consumed via `useContext(ProfileContext)` in any component.
+### Building the Frontend
 
-**useProfile hook** — drives the profile system: fetches user profiles from the backend, injects CSS custom properties into `<style>` tags, sets the `data-layout` attribute on `.wrapper`, syncs the API URL and profile ID into `client.js`, and persists the active profile ID in `localStorage`.
+```bash
+cd frontend
+npm run build
+```
 
-**client.js** — all `fetch()` calls live here. It tracks `_apiUrl` (the active robot's backend URL) and `_profileId` (the active robot's ID). Both are updated whenever the profile changes.
+The `dist/` folder is committed to the repo so the Pi can serve it without Node.js.
 
----
-
-## Adding a New Page
+### Adding a New Page
 
 1. Create `frontend/src/pages/MyPage.jsx`
-2. Add the route in `frontend/src/App.jsx`:
-   ```jsx
-   import MyPage from './pages/MyPage.jsx'
-   // ...
-   <Route path="/my-page" element={<MyPage />} />
-   ```
-3. Add a title in `frontend/src/components/Header.jsx`:
-   ```js
-   '/my-page': 'My Page',
-   ```
-4. Add a nav link in `frontend/src/components/SideMenu.jsx` or `BottomNav.jsx`
+2. Add a route in `App.jsx`
+3. Add navigation link in `SideMenu.jsx` or `BottomNav.jsx`
+4. Add to `PAGE_TITLES` in `Header.jsx`
+5. Build: `npm run build` and commit `dist/`
 
 ---
 
-## Adding a New API Endpoint
+## Script Format
 
-All endpoints go in `app.py`. Follow the existing pattern:
+Scripts are `.scr` plain-text files, one command per line:
 
-```python
-@app.get("/profiles/{profile_id}/my-resource", tags=["Admin"])
-async def my_endpoint(profile_id: str):
-    # ...
-    return {"data": "..."}
+```
+sleep 1.5
+servo open Panel01
+servo close Panel01
+servo move Panel02 90
+audio play r2_happy.mp3
+audio random happy
 ```
 
-Add the corresponding fetch wrapper in `frontend/src/api/client.js`:
+The script engine in `plugins/script/script_control.py` parses and executes these sequentially. Scripts can loop and run concurrently.
 
-```js
-export const myEndpoint = (pid = _profileId) =>
-  fetch(`${_apiUrl}/profiles/${pid}/my-resource`).then(r => r.json())
-```
+---
+
+## Controller Mini-Backend
+
+`controller/server.py` is a separate FastAPI app on port 8001 running on the Controller Pi. It handles Arduino flash coordination:
+
+1. Receives config via `PUT /admin/arduino/config`
+2. Generates `arduino/arduino.ino` from the template
+3. Creates `/tmp/pi_brain_flash.lock` to signal `controller.py` to release the serial port
+4. Waits for `/tmp/pi_brain_flash_ready.lock` from `controller.py`
+5. Runs `arduino-cli compile --upload` and streams output via SSE
 
 ---
 
 ## Environment Variables
 
-The frontend reads `VITE_API_URL` from `frontend/.env` as the default API URL (used before a profile is activated):
+| Variable | Default | Description |
+|---|---|---|
+| `VITE_API_URL` | `http://localhost:8000` | Backend URL used by the frontend |
 
-```
-# frontend/.env
-VITE_API_URL=http://localhost:8000
-```
+Set in `frontend/.env` (or `.env` in the project root for controller.py).
 
-`start_dev.sh` copies `frontend/.env.example` to `frontend/.env` automatically on first run if the file doesn't exist.
+---
+
+## API Documentation
+
+FastAPI auto-generates interactive docs:
+- Swagger UI: `http://localhost:8000/docs`
+- ReDoc: `http://localhost:8000/redoc`

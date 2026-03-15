@@ -1,78 +1,120 @@
-# Admin — Servos & Buses
+# Admin
 
-The Admin section lets you configure the I²C buses and servo endpoints that Pi Brain uses to physically move your robot's parts.
-
-Navigate to **Settings → Admin → Servo & Bus Config**, or go directly to `/admin` in the sidebar.
+The Admin section manages the hardware configuration. Access it via the sidebar or navigate to `/admin`.
 
 ---
 
-## I²C Buses
+## Servo Config (`/admin/servos`)
 
-An I²C bus connects a servo controller board (such as the Adafruit PCA9685 / ServoKit) to the Pi.
+Add, edit, and delete servo definitions for the active profile.
 
-### Fields
+### Adding a Servo
 
 | Field | Description |
 |---|---|
-| **Name** | Identifier used when assigning servos (e.g. `dome`, `body`) |
-| **Address** | I²C hex address of the board (e.g. `0x40`) |
-| **SCL Pin** | Clock pin label (e.g. `SCL`) |
-| **SDA Pin** | Data pin label (e.g. `SDA`) |
+| Name | Unique identifier used in scripts and joystick bindings |
+| Bus | I²C bus this servo is on |
+| ID | Channel number on the PCA9685 board (0–15) |
+| Open position | Angle (°) when servo is "open" |
+| Close position | Angle (°) when servo is "closed" |
+| Default position | Starting angle on boot |
+| Speed | Movement speed (1–100%) |
 
-### Managing buses
-
-Go to **Admin → Edit Buses**:
-
-- **Add** — fill in the form and click Add Bus
-- **Edit** — click Edit on a bus row, modify fields, click Save
-- **Delete** — click Delete and confirm
-
-Buses are saved to `configs/servo_config.json` immediately.
+Changes are saved immediately per-profile in `profiles/{id}/servo_config.json`.
 
 ---
 
-## Servos
+## Bus Config (`/admin/buses`)
 
-Each servo is a single output channel on a servo board, mapped to a named action (e.g. `dome_rotate`, `utility_arm`).
-
-### Fields
+Define the I²C buses connected to your Pi.
 
 | Field | Description |
 |---|---|
-| **ID** | Channel number on the servo board (0–15) |
-| **Name** | Human-readable name (e.g. `dome_rotate`) |
-| **Bus** | Which I²C bus this servo is on (must match a bus name) |
-| **Default Position** | Starting position (0–180 degrees) |
-| **Open Position** | Position used by the "open" command |
-| **Close Position** | Position used by the "close" command |
+| Name | Label used to link servos to this bus |
+| Address | I²C address in hex (e.g. `0x40`) |
+| SCL pin | Clock pin (usually `SCL`) |
+| SDA pin | Data pin (usually `SDA`) |
 
-### Managing servos
-
-Go to **Admin → Edit Servos**:
-
-- **Add** — fill in the form and click Add Servo
-- **Edit** — click Edit on a servo row, modify fields, click Save
-- **Delete** — click Delete and confirm
-
-### Per-robot servo config
-
-Each robot profile also has its own servo config stored at `profiles/{id}/servo_config.json`. This allows different robots to have different servo layouts without sharing the global config.
-
-Access per-robot servo settings through the same Admin pages — they automatically use the active profile's config when a robot profile is active.
+Multiple buses are supported for complex builds with many servos.
 
 ---
 
-## Global vs Per-Robot Config
+## Controller Config (`/admin/controller`)
 
-| Config | Location | Used for |
-|---|---|---|
-| Global | `configs/servo_config.json` | Default servo/bus layout when no robot profile is active |
-| Per-robot | `profiles/{id}/servo_config.json` | Robot-specific overrides |
+Bind joystick axes and buttons to actions for the active profile.
+
+See [[Joystick]] for full details.
+
+**Quick summary:**
+- **Deadzone** — ignore joystick movement within ±N of centre (512)
+- **Axes** — bind each of the 6 axes to a servo move action
+- **Buttons** — bind each button to servo/audio/script actions
+- **Monitor** button — toggle live joystick value display for debugging
 
 ---
 
-## GPIO Pins
+## Arduino Config (`/admin/arduino`)
 
-GPIO pin definitions are stored in `configs/pin_config.json`. Pins can be toggled on/off from the GPIO page (available at `/GPIO/list` in the API).
+Configure and flash the Arduino Nano joystick firmware from the browser.
 
-Pin config is currently edited directly in the JSON file — a UI editor may be added in a future release.
+### Controller Pi
+
+Set the URL of the controller Pi's mini backend (e.g. `http://192.168.1.50:8001`). This is required for flashing — the Brain Pi sends the config to the Controller Pi which runs `arduino-cli`.
+
+### Serial Settings
+
+| Field | Description |
+|---|---|
+| Board FQBN | Board type for arduino-cli (e.g. `arduino:avr:nano:cpu=atmega328old`) |
+| Serial Port | USB port on the Controller Pi (e.g. `/dev/ttyUSB0`) |
+| Baud Rate | Serial communication speed (default 9600) |
+
+### Pin Assignments
+
+Dropdowns for each joystick input showing available Nano pins:
+- Analogue axes: A0–A7
+- Digital buttons/E-Stop: D2–D13
+
+#### Calibration Wizard
+
+Click **Calibrate Pins…** to auto-detect which pin each physical axis is wired to:
+
+1. Follow the prompts to move each axis
+2. The wizard detects the most-active pin
+3. Confirm each assignment
+4. Click Save → Compile & Flash
+
+### Tuning Parameters
+
+| Parameter | Description |
+|---|---|
+| Dead zone | Minimum ADC movement before sending a reading |
+| Change threshold | Minimum change from last reading to send update |
+| Keepalive interval | How often to send a reading even with no change (ms) |
+| Sample rate | How often the Arduino polls its inputs (ms) |
+
+### Compile & Flash
+
+Compiles the Arduino sketch using your current config and uploads it to the Nano via `arduino-cli`. Requires:
+1. Controller Pi running (`bash controller/start.sh`)
+2. Controller URL set above
+3. `arduino-cli` installed on the Controller Pi with the `arduino:avr` core
+
+Flash output streams in real time in the log panel below the button.
+
+---
+
+## Connection (`/admin/connection`)
+
+Shows the current backend connection status and lets you change the API URL.
+
+---
+
+## Config Files
+
+| File | Purpose |
+|---|---|
+| `configs/servo_config.json` | Global servo/bus config (used if no profile active) |
+| `configs/profiles.json` | All user-created profiles |
+| `configs/arduino_config.json` | Arduino pin assignments and tuning |
+| `profiles/{id}/servo_config.json` | Per-profile servo config |

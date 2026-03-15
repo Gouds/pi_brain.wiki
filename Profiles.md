@@ -1,95 +1,116 @@
 # Profiles & Robots
 
-A **profile** is the core concept in Pi Brain. Each profile represents one robot and stores everything specific to it: colour theme, layout, API connection, and all per-robot data (audio files, scripts, servo config).
+A **profile** is the central concept in Pi Brain. Each profile represents one robot and stores everything specific to it.
 
 ---
 
-## Profile vs Built-in Style
+## What a Profile Contains
 
-| Type | Description |
+| Data | Where stored |
 |---|---|
-| **Built-in style** | Preset colour themes (dark, light, dark-touch, light-touch). Read-only — used as templates for new robots. |
-| **Robot profile** | A user-created profile saved to the backend. Has its own files and configuration. |
+| Label, layout, colours, features | `configs/profiles.json` (user profiles) or frontend builtins |
+| API URL (Brain Pi address) | Inside the profile definition |
+| Servo config | `profiles/{id}/servo_config.json` |
+| Audio files | `profiles/{id}/audio/` |
+| Audio tags (categories) | `profiles/{id}/audio_tags.json` |
+| Scripts | `profiles/{id}/scripts/` |
+| Joystick bindings | `profiles/{id}/joystick_config.json` |
+| Profile image | `profiles/{id}/image.jpg` |
+
+---
+
+## Built-in Profiles
+
+Five profiles are built into the frontend and cannot be deleted:
+
+| ID | Name | Layout | Accent |
+|---|---|---|---|
+| `dark` | Dark Mono | Sidebar | White |
+| `light` | Light Mono | Sidebar | Black |
+| `touch` | Slate Touch | Touch | Blue |
+| `dark-touch` | Dark Touch | Touch | White |
+| `light-touch` | Light Touch | Touch | Black |
 
 ---
 
 ## Creating a Profile
 
-1. Go to **Settings → Manage Profiles**
-2. Pick a style tile to use as a colour template, then click **Use as template** — or click **New Robot** to start from the default dark theme
-3. Fill in the form fields (see below)
-4. Click **Save**
-
-### Form fields
-
-| Field | Description |
-|---|---|
-| **Label** | Display name shown in menus and the header |
-| **ID** | Lowercase slug (letters, numbers, hyphens). Auto-generated from the label. Used as the folder name on disk — changing it renames the folder. |
-| **Robot Name** | Short name shown in the page title bar |
-| **API URL** | Full URL of the Pi Brain backend for this robot (e.g. `http://192.168.1.10:8000`) |
-| **Layout** | `sidebar` — desktop/browser layout with side navigation. `touch` — bottom nav bar for tablets and touchscreens. |
-| **Features** | Which pages are enabled: Home, Dome, Body, Audio, Scripts |
-| **Colours** | Full set of CSS custom properties. Edit hex values directly, or use the colour picker swatch. |
-
----
-
-## Activating a Profile
-
-Click **Activate** on any robot card. The UI immediately switches to that robot's theme, API URL, and data. The active profile is stored in `localStorage` and persists across page reloads.
-
-You can also switch robots quickly from the **🤖 icon** in the header without going to the Profiles page.
-
----
-
-## Editing a Profile
-
-Click **Edit** on the robot card. All fields are editable including the ID.
-
-> **Renaming the ID** — if you change the ID, Pi Brain automatically renames the `profiles/{old-id}/` directory to `profiles/{new-id}/` on the backend, so all audio files, scripts, tags, and servo config stay linked.
-
----
-
-## Deleting a Profile
-
-Click **Delete** on the robot card and confirm. This removes the profile from the list **and permanently deletes the `profiles/{id}/` directory** including all uploaded audio, scripts, and configuration for that robot.
-
----
-
-## Importing & Exporting
-
-**Export** — click **Export JSON** on any robot card to download the profile as a `.profile.json` file. This exports colour theme and settings but not audio files or scripts.
-
-**Import** — click **Import JSON** and select a `.profile.json` file. If a profile with the same ID already exists, you'll be asked to confirm before overwriting.
+1. Go to **Profiles** page
+2. Click **New Profile**
+3. Fill in:
+   - **ID** — URL-safe slug (auto-generated from name)
+   - **Name** — Display name
+   - **Layout** — `Sidebar` (desktop) or `Touch` (tablet/kiosk)
+   - **Base style** — Starting colour scheme
+   - **Robot name** — Shown in the header
+   - **API URL** — Address of the Brain Pi backend
+   - **Features** — Which pages to show (Home, Dome, Body, Audio, Scripts)
+4. Click **Create**
 
 ---
 
 ## Colour Themes
 
-Each profile has a full set of CSS custom properties:
+Each profile has a full set of CSS custom properties. Inline colour pickers are shown in the edit form.
 
-| Variable | Purpose |
+| Variable | Usage |
 |---|---|
 | `--bg-primary` | Main page background |
-| `--bg-secondary` | Sidebar / card backgrounds |
-| `--bg-surface` | Raised surface elements |
+| `--bg-secondary` | Header / footer background |
+| `--bg-surface` | Cards and panels |
 | `--bg-hover` | Hover state background |
-| `--accent` | Primary accent colour (buttons, active states) |
-| `--accent-dim` | Muted accent (e.g. now-playing bar background) |
 | `--border` | Default border colour |
-| `--border-strong` | Prominent borders |
+| `--accent` | Highlights, active indicators, header text |
+| `--accent-dim` | Subtle accent tint for backgrounds |
 | `--text-primary` | Main text |
-| `--text-secondary` | Secondary / muted text |
-| `--text-muted` | Placeholder / disabled text |
-| `--success` | Success state colour |
-| `--danger` | Danger / delete colour |
+| `--text-secondary` | Subdued text |
+| `--text-muted` | Placeholder / label text |
+| `--success` | Success state (green tones) |
+| `--danger` | Danger/delete state (red tones) |
+| `--btn-primary` | Primary action button background |
+| `--btn-primary-text` | Primary action button text colour |
+
+> **Note:** `--btn-primary` is separate from `--accent`. This prevents the common issue where a white or light accent colour makes buttons invisible. Set `--btn-primary` to a visible colour like `#2563eb` (blue).
 
 ---
 
-## Robot Image
+## Layouts
 
-Each robot card supports an optional image (avatar / photo of your robot):
+### Sidebar Layout
+- Left and right sliding sidebars
+- Header menu toggle cycles: left → right → closed
+- Best for mouse/keyboard use
 
-- Click **Upload Image** on the robot card and choose a `.png`, `.jpg`, `.jpeg`, `.gif`, or `.webp` file
-- The image is stored as `profiles/{id}/image.{ext}` on the backend
-- Click **Remove Image** to delete it
+### Touch Layout
+- Full-height content area
+- Bottom navigation bar with icons
+- No sidebars
+- Best for touchscreens and kiosk displays
+
+---
+
+## Profile Image
+
+Upload a `.jpg` or `.png` image to represent the robot. Shown on the Home page.
+
+---
+
+## Import / Export
+
+Profiles can be exported as JSON and imported on another instance.
+
+**Export:** Open a profile for editing → Export button → saves JSON file  
+**Import:** Profiles page → Import → paste JSON
+
+Exported profiles include all colour settings and robot config, but **not** audio files, scripts, or servo configs (those live on the filesystem).
+
+---
+
+## Activating a Profile
+
+Click **Activate** on any profile card. The active profile is stored in browser `localStorage` and persists between visits.
+
+When a profile is activated:
+- CSS variables are injected into the page
+- The API URL is updated (frontend connects to that Brain Pi)
+- The backend is notified (`PUT /profiles/{id}/activate`) so joystick bindings work correctly

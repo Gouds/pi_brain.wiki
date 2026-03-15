@@ -1,87 +1,127 @@
 # Getting Started
 
-This page walks you through Pi Brain from first launch to playing your first sound.
+This page walks you through Pi Brain from first launch to controlling servos and playing audio.
 
 ---
 
-## 1. First Launch
+## 1. Launch Pi Brain
 
-Start Pi Brain with:
-
+**Development (any machine with Python + Node.js):**
 ```bash
 bash start_dev.sh
 ```
+Open **http://localhost:8100**
 
-Open **http://localhost:5173** in your browser. You'll land on the Home page with a default dark theme and no robot configured yet.
+**Raspberry Pi (production):**
+```bash
+source venv/bin/activate
+uvicorn app:app --host 0.0.0.0 --port 8000
+```
+Open **http://<pi-ip>:8000**
 
----
-
-## 2. Create Your First Robot Profile
-
-A **profile** represents one robot. It stores the robot's name, the API URL of its Pi, colour theme, layout, and all its audio/script/servo data.
-
-1. Click the **Settings** link in the sidebar (or swipe up the bottom nav on touch layout)
-2. Click **Manage Profiles**
-3. Under **Your Robots**, click **New Robot**
-4. Fill in:
-   - **Label** — a display name (e.g. `R2-D2`)
-   - **ID** — auto-generated from the label; used as the folder name on disk (e.g. `r2-d2`)
-   - **Robot Name** — used in the header title
-   - **API URL** — the address of the Pi's backend (e.g. `http://192.168.1.42:8000`). Use `http://localhost:8000` while developing locally.
-   - **Layout** — `sidebar` for desktop/browser, `touch` for a tablet or Pi touchscreen
-   - **Features** — tick which pages to enable (Home, Dome, Body, Audio, Scripts)
-   - **Style** — pick a base colour theme to start from
-5. Click **Save**
-
-The profile is now active. The header will show your robot's name and the colour theme will update immediately.
+See [[Installation]] for full setup.
 
 ---
 
-## 3. Navigating the UI
+## 2. Select or Create a Profile
 
-### Sidebar layout
+Pi Brain is profile-based — everything (servos, audio, scripts, joystick bindings) belongs to a profile.
 
-| Element | Purpose |
-|---|---|
-| Left sidebar | Main navigation links |
-| Header — ☰ icon | Cycle menu: left → right → hidden |
-| Header — 🤖 icon | Switch between robots |
-| Header — 🔊 icon | Open volume slider |
-| Header — ↺ icon | Reload the page |
-| Header — ⤢ icon | Toggle wide / compact mode |
+On first launch the **Dark Mono** built-in profile is active. To create your own:
 
-### Touch layout
+1. Go to **Profiles** (header icon or sidebar)
+2. Click **New Profile**
+3. Enter a name, choose a layout (Sidebar or Touch), and pick a base style
+4. Set the **API URL** — this is the address of your Brain Pi backend (e.g. `http://192.168.1.100:8000`)
+5. Toggle which features you want (Home, Dome, Body, Audio, Scripts)
+6. Click **Create**
+7. Click **Activate** on your new profile
 
-The sidebar is replaced by a **bottom navigation bar** for easier thumb access on tablets and touchscreens.
-
----
-
-## 4. Upload Your First Audio File
-
-1. Go to **Settings → Audio Library**
-2. Switch to the **Categories** tab and add a category (e.g. `quotes`)
-3. Switch to the **Files** tab
-4. Click **Upload Files**, select one or more `.mp3`, `.wav`, or `.ogg` files
-5. Optionally type a category in the field next to the upload button before selecting files — all uploaded files will be tagged with it
+> Your profile selection is saved in the browser and persists between visits.
 
 ---
 
-## 5. Play Audio
+## 3. Configure I²C Buses
 
-1. Go to the **Audio** page from the sidebar
-2. Your files appear as cards grouped by category
-3. Tap a card to play it — on a real Pi, audio plays through the Pi's speaker. In dev mode, it plays in your browser.
-4. Use **Random** to pick a random file from a category
-5. The **All** tab shows every category at once; individual category tabs filter to just that group
+Before servos will work, you need to define your I²C buses.
+
+1. Go to **Admin → Bus Config**
+2. Click **Add Bus**
+3. Enter:
+   - **Name** — a label (e.g. `dome`)
+   - **Address** — I²C address (e.g. `0x40`)
+   - **SCL / SDA pins** — usually `SCL` and `SDA`
+4. Click **Save**
 
 ---
 
-## 6. Set the Pi's API URL
+## 4. Add Servos
 
-When you're ready to connect to a real Pi:
+1. Go to **Admin → Servo Config**
+2. Click **Add Servo**
+3. Enter:
+   - **Name** — unique label (e.g. `Panel01`)
+   - **Bus** — select the bus you just created
+   - **ID** — channel number on the PCA9685 (0–15)
+   - **Open/Close positions** — angles in degrees
+   - **Speed** — movement speed percentage
+4. Click **Save**
 
-1. Edit your robot profile (Profiles → Edit)
-2. Change the **API URL** to `http://<your-pi-ip>:8000`
-3. Save — all API calls immediately route to the Pi
+Servos appear on the **Dome** or **Body** pages based on which group they are assigned to.
 
-You can have multiple profiles pointing to different robots or different Pis.
+---
+
+## 5. Test Servo Control
+
+Go to **Dome** or **Body** and try the open/close buttons. If hardware is connected the servo should move.
+
+Use **Simulation** (`/simulation`) to test without hardware — it shows SVG gauges matching your servo config.
+
+---
+
+## 6. Add Audio
+
+1. Go to **Audio Library** (Settings → Audio Library, or navigate to `/audio-library`)
+2. Click **Choose File** and upload a `.mp3`, `.wav`, or `.ogg` file
+3. Assign a category (or leave blank for "other")
+4. The file appears on the **Audio** page grouped by category
+
+---
+
+## 7. Run a Script
+
+Scripts automate sequences of actions.
+
+**Use the Script Editor** (`/script-editor`) to build one visually:
+1. Add steps: servo open/close, audio play, sleep
+2. Preview the generated `.scr` text
+3. Save with a name
+
+**Or upload** an existing `.scr` file via the Scripts page.
+
+Run it from **Scripts** (`/scripts`) — press play, optionally toggle loop.
+
+---
+
+## 8. Set Up the Joystick (optional)
+
+See [[Controller]] to set up the Controller Pi, then [[Joystick]] to configure axis/button bindings.
+
+---
+
+## Navigation
+
+**Sidebar layout** (default on desktop):
+- Left sidebar: main pages (Home, Dome, Body, Audio, Scripts)
+- Right sidebar: settings and admin
+
+**Touch layout** (for tablets/touchscreens):
+- Bottom navigation bar
+- Select in profile settings
+
+**Header**:
+- Menu toggle (cycles left sidebar → right sidebar → closed)
+- Profile name + robot name
+- Volume button
+- Refresh button
+- Wide mode toggle

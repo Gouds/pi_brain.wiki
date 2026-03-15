@@ -1,104 +1,90 @@
 # Audio System
 
-Pi Brain's audio system is split across two pages:
+Pi Brain's audio system is profile-scoped — each robot has its own library of sounds organised into categories.
+
+---
+
+## Pages
 
 | Page | Purpose |
 |---|---|
-| **Audio** (sidebar nav) | Play sounds — card grid, category tabs, random playback |
-| **Settings → Audio Library** | Manage files — upload, categorise, rename, delete |
-
-Audio files and their metadata are stored per-robot profile under `profiles/{id}/audio/`.
+| `/audio` | Playback — browse by category, play files, stop audio |
+| `/audio-library` | Management — upload, rename, tag, delete files |
 
 ---
 
-## Supported Formats
+## Audio Playback (`/audio`)
 
-`.mp3`, `.wav`, `.ogg`
+Files are grouped into category tabs across the top.
+
+- **All** tab shows every file grouped by category
+- Category tabs (Alarm, Happy, etc.) show only files in that category
+- Each card has a **▶ Play** button
+- The **Random** button in each section plays a random file from that category
+- A **now playing** bar appears at the top when audio is active
+
+Volume is controlled from the speaker icon in the header (available on every page).
 
 ---
 
-## Audio Library
+## Audio Library (`/audio-library`)
 
-Navigate to **Settings → Audio Library** to manage your robot's audio files.
+Accessible from **Settings → Audio Library** or directly at `/audio-library`.
 
-### Categories tab
+### Uploading Files
 
-Categories are labels you define for organising your audio files. Each robot has its own category list.
+1. Click **Choose File** and select a `.mp3`, `.wav`, or `.ogg` file
+2. Enter or select a **category** (uses a datalist of existing categories)
+3. Click **Upload**
 
-- **Add** — type a name and click Add. The name `other` is reserved by the system and cannot be used.
-- **Rename** — click ✏ next to a category, type the new name, and press Enter or click away. All files tagged with the old name are automatically retagged.
-- **Delete** — click ✗ to remove a category from the list. Files tagged with it keep their tag but will appear under **Other** on the Audio page until retagged.
-
-The file count next to each category name shows how many uploaded files are currently tagged with it.
-
-### Files tab
-
-#### Uploading
-
-1. Optionally type a **category** in the field (the dropdown shows your defined categories)
-2. Click **Upload Files** and select one or more audio files — multiple files can be selected at once
-3. The button shows upload progress (`Uploading 2 / 5…`) while files are being sent
-4. All selected files are tagged with the category you entered (if any)
-
-#### Managing files
+### Managing Files
 
 Each file row shows:
+- Filename
+- Category input (auto-saves on blur)
+- **Rename** button — edit inline, press Enter to confirm
+- **Delete** button — removes file and its tag
 
-| Element | Action |
+### Categories
+
+Categories are created automatically when you assign a tag. You can also manage them explicitly:
+- The category input uses a datalist showing all existing categories
+- Typing a new name creates a new category on save
+
+---
+
+## Category Tags
+
+Each audio file can have one category tag, stored in `profiles/{id}/audio_tags.json`.
+
+If a file has no tag, the Audio page uses the filename prefix as a fallback (e.g. `happy_beep.mp3` → category `happy`).
+
+Known prefix categories: `alarm`, `happy`, `hum`, `misc`, `quote`, `razz`, `sad`, `sent`, `ooh`, `proc`, `whistle`, `scream`, `theme`
+
+---
+
+## API Endpoints (for scripts)
+
+| Endpoint | Description |
 |---|---|
-| Filename | Display only |
-| Category input | Type or pick from dropdown — saves automatically when you click away |
-| ✏ | Rename the file — type new name, press Enter or click away to confirm |
-| ✗ | Delete the file permanently |
+| `GET /profiles/{id}/audio/play/{filename}` | Play a specific file |
+| `GET /profiles/{id}/audio/random/{category}` | Play random from category |
+| `POST /profiles/{id}/audio/stop` | Stop current playback |
+| `GET /volume` | Get current volume (0–100) |
+| `PUT /volume/{level}` | Set volume |
 
-> Renaming a file also updates its tag entry so the category assignment is preserved.
-
----
-
-## Audio Page
-
-The Audio page is for **playback only**. Navigate to it from the sidebar.
-
-### Layout
-
-**Now playing bar** — appears at the top when a file or random play is active, showing the filename.
-
-**Category tabs** — one tab per category defined in your Audio Library, plus **All** (shows everything) and **Other** (appears only if any files have no matching category).
-
-**Card grid** — each file appears as a card with a play icon and filename. Clicking a card plays it.
-
-### Playing audio
-
-- **Single file** — click any card. On a Pi, audio plays through the Pi's speaker via pygame. In dev mode, it plays in your browser.
-- **Random** — each category section (and each category tab) has a **Random** button that picks a random file from that category and plays it.
-
-### How categories are assigned for display
-
-1. If the file has an explicit tag matching a defined category → shown in that category
-2. Otherwise → shown in **Other**
-
----
-
-## Audio in Dev Mode
-
-When running locally without a Pi, the backend cannot play audio through speakers (pygame is not available). Instead:
-
-1. The backend responds with `played: false`
-2. The frontend falls back to browser audio, fetching the file directly from the backend and playing it through your computer's speakers
-
-This happens automatically — no configuration needed.
-
----
-
-## File Storage
-
-All files for a robot are stored at:
-
+These can also be used in `.scr` scripts:
 ```
-profiles/{robot-id}/
-├── audio/                    # Audio files (.mp3, .wav, .ogg)
-├── audio_tags.json           # { "filename.mp3": "category-name" }
-└── audio_categories.json     # ["alarm", "quotes", "custom-cat"]
+audio play r2_happy.mp3
+audio random happy
 ```
 
-These files are created automatically when you first upload or tag something.
+---
+
+## Joystick Integration
+
+Buttons on the joystick controller can be bound to:
+- **Audio — Play file** (specific file)
+- **Audio — Random category** (random from a category)
+
+Configure in **Admin → Controller Config**.
